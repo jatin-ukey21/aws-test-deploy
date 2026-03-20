@@ -1,0 +1,123 @@
+Perfect — now you’re entering core Spring Security internals 🔥
+I’ll explain it in a step-by-step flow (exactly what happens internally) 👇
+________________________________________
+🎯 Goal
+👉 Understand how Authentication object is created & updated
+________________________________________
+🔥 FULL FLOW (IMPORTANT)
+Login Request
+    ↓
+UsernamePasswordAuthenticationFilter
+    ↓
+AuthenticationManager
+    ↓
+AuthenticationProvider
+    ↓
+UserDetailsService (your method)
+    ↓
+Authentication Object created
+    ↓
+Stored in SecurityContext
+________________________________________
+🧠 STEP-BY-STEP (DETAILED)
+________________________________________
+🔹 1. User sends login request
+POST /login
+username=jatin
+password=1234
+________________________________________
+🔹 2. UsernamePasswordAuthenticationFilter runs
+👉 This filter extracts credentials:
+String username = request.getParameter("username");
+String password = request.getParameter("password");
+________________________________________
+🔥 Creates FIRST Authentication object
+UsernamePasswordAuthenticationToken authRequest =
+    new UsernamePasswordAuthenticationToken(username, password);
+👉 At this stage:
+Field	Value
+principal	username
+credentials	password
+authorities	❌ null
+authenticated	❌ false
+________________________________________
+🔹 3. Pass to AuthenticationManager
+authenticationManager.authenticate(authRequest);
+________________________________________
+🔹 4. AuthenticationManager → AuthenticationProvider
+👉 Usually:
+DaoAuthenticationProvider
+________________________________________
+🔹 5. Calls your method
+loadUserByUsername(username)
+👉 You return:
+UserDetails (username, encoded password, roles)
+________________________________________
+🔹 6. Password check
+passwordEncoder.matches(rawPassword, encodedPassword)
+👉 If mismatch → ❌ 401
+________________________________________
+🔥 7. SUCCESS → NEW Authentication object created
+UsernamePasswordAuthenticationToken authResult =
+    new UsernamePasswordAuthenticationToken(
+        userDetails,
+        null,
+        userDetails.getAuthorities()
+    );
+________________________________________
+🎯 Now Authentication object contains:
+Field	Value
+principal	UserDetails object
+credentials	null (cleared)
+authorities	roles
+authenticated	✅ true
+________________________________________
+🔹 8. Stored in SecurityContext
+SecurityContextHolder.getContext().setAuthentication(authResult);
+👉 Now user is logged in
+________________________________________
+🔹 9. Session stores it
+👉 Linked with:
+JSESSIONID
+________________________________________
+🔁 FUTURE REQUESTS
+Request → Filter → SecurityContext → Authentication
+👉 Spring retrieves authentication from session
+________________________________________
+🔥 VISUAL FLOW
+[Login Request]
+      ↓
+[Filter creates unauthenticated token]
+      ↓
+[AuthenticationManager]
+      ↓
+[UserDetailsService]
+      ↓
+[Password check]
+      ↓
+[New authenticated token created]
+      ↓
+[Stored in SecurityContext]
+      ↓
+[User logged in]
+________________________________________
+🧠 IMPORTANT DIFFERENCE
+Before Authentication
+new UsernamePasswordAuthenticationToken(username, password)
+👉 ❌ not authenticated
+________________________________________
+After Authentication
+new UsernamePasswordAuthenticationToken(userDetails, null, authorities)
+👉 ✅ authenticated
+________________________________________
+🎯 Interview-Level Answer
+“Spring Security first creates an unauthenticated Authentication object, passes it through AuthenticationManager and AuthenticationProvider, validates credentials, and then creates a new authenticated Authentication object which is stored in SecurityContext.”
+________________________________________
+💯 One-line Summary
+👉
+“Unauthenticated token → validated → authenticated token → stored in SecurityContext”
+________________________________________
+🚀 Final
+👉 This is exact internal working of login
+________________________________________
+
